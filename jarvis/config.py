@@ -23,6 +23,7 @@ SYSTEM_PROMPT = (
 )
 DEFAULT_CITY = "Jabalpur"          # used when you just say "what's the weather"
 TIMEOUT = 8                        # seconds to wait for online tools
+VOLUME_STEP = 10                   # percent per "volume up/down" (Windows moves 2% per key press)
 
 DEBUG = True                       # prints mic level + wake score every 2 s. Set False for the demo
 

@@ -6,7 +6,7 @@ import urllib.parse
 import webbrowser
 
 from jarvis.audio.tts import speak
-from jarvis.brain import llm
+from jarvis.brain import llm, volume
 from jarvis.config import COMMANDS
 
 
@@ -44,7 +44,13 @@ def try_commands(cmd, mic):
             webbrowser.open(url.format(q=urllib.parse.quote(q)))
             return True
 
-    # 3) fixed intents with reply templates (time, date, name, exit ...)
+    # 3) volume: up, down, mute, unmute
+    for action, phrases in COMMANDS["volume"].items():
+        if any(has_phrase(cmd, p) for p in phrases):
+            speak(volume.change(action), mic)
+            return True
+
+    # 4) fixed intents with reply templates (time, date, name, exit ...)
     now = datetime.datetime.now()
     for intent in COMMANDS["intents"]:
         if any(has_phrase(cmd, k) for k in intent["keywords"]):

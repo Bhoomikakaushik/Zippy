@@ -28,6 +28,12 @@
     "play": "https://www.youtube.com/results?search_query={q}",
     "wikipedia": "https://en.wikipedia.org/w/index.php?search={q}"
   },
+  "volume": {
+    "up": ["volume up", "turn up the volume", "increase the volume", "raise the volume", "louder"],
+    "down": ["volume down", "turn down the volume", "decrease the volume", "lower the volume", "quieter"],
+    "mute": ["mute"],
+    "unmute": ["unmute"]
+  },
   "intents": [
     {
       "keywords": ["what time", "whats the time", "time is it", "current time", "tell me the time", "time now"],
