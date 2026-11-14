@@ -1,0 +1,89 @@
+JARVIS VOICE ASSISTANT - FEATURE CHECKLIST
+==========================================
+
+Legend
+  [x] built (code exists in the project)
+  [ ] not built yet
+  (verified)    = user has run it and confirmed it works
+  (untested)    = code delivered, user has not confirmed it yet
+  (issue)       = built, but a known problem is open (see KNOWN ISSUES)
+
+Rule: tick a feature only after its complete, cleaned code has been delivered.
+      Update this file every time a feature is finished.
+
+
+1. CORE VOICE PIPELINE   (jarvis/audio, jarvis/assistant.py)
+------------------------------------------------------------
+[x] 1.1  Wake word detection "hey jarvis" (openWakeWord, ONNX)         (verified)
+[x] 1.2  Microphone calibration (auto silence threshold from noise)    (verified)
+[x] 1.3  Command recording with silence detection (max 8 s)            (verified)
+[x] 1.4  Speech to text (faster-whisper "small", CPU, English)         (verified)
+[x] 1.5  Text to speech (pyttsx3, fresh engine per utterance)          (verified)
+[x] 1.6  Mic paused while Jarvis speaks (no self-listening)            (verified)
+[x] 1.7  Clean exit with Ctrl+C or voice command "goodbye"             (verified)
+[x] 1.8  Debug readout (mic level + wake score), DEBUG flag            (verified)
+[x] 1.9  Follow-up listening (no wake word for 6 s after a reply)      (verified)
+
+
+2. COMMAND ROUTER   (commands.json, jarvis/brain/commands.py)
+-------------------------------------------------------------
+[x] 2.1  Tell current time                                             (verified)
+[x] 2.2  Tell current date and day                                     (verified)
+[x] 2.3  Open whitelisted apps ("open notepad")                        (verified)
+[x] 2.4  Open whitelisted websites ("open youtube")                    (verified)
+[x] 2.5  Web search by voice ("search for ...")                        (verified)
+[x] 2.6  Play on YouTube by voice ("play ...")                         (verified)
+[x] 2.7  Assistant identity ("what is your name")                      (verified)
+[x] 2.8  Clear conversation memory ("clear memory")                    (verified)
+[x] 2.9  Add new commands by editing JSON only (no code change)        (verified)
+
+
+3. LOCAL LLM   (Ollama, offline, jarvis/brain/llm.py)
+-----------------------------------------------------
+[x] 3.1  Chat with local model llama3.2:3b                             (verified)
+[x] 3.2  Streaming reply, spoken sentence by sentence                  (verified)
+[x] 3.3  Short-term memory (last 6 messages)                           (verified)
+[x] 3.4  Model warm-up at startup                                      (verified)
+[x] 3.5  Graceful message if Ollama is not running                     (verified)
+
+
+4. ONLINE TOOLS   (optional, free, no API keys, jarvis/brain/tools.py)
+----------------------------------------------------------------------
+[x] 4.1  Live weather by city (Open-Meteo)                             (verified)
+[x] 4.2  Top news headlines (Google News RSS)                          (verified)
+[x] 4.3  Wikipedia summary ("tell me about ...", "who is ...")         (verified)
+[x] 4.4  ONLINE_TOOLS on/off switch for fully offline mode             (verified)
+[x] 4.5  Graceful message when internet is unavailable                 (verified)
+
+
+5. PROJECT STRUCTURE
+--------------------
+[x] 5.1  Layered package: jarvis/audio (ears + voice) and jarvis/brain
+         (decisions), one responsibility per file                      (untested)
+[x] 5.2  Central settings in jarvis/config.py                          (untested)
+[x] 5.3  Single entry point: python main.py                            (untested)
+
+
+6. PLANNED FEATURES (PROPOSED - confirm with the user before building)
+----------------------------------------------------------------------
+[ ] 6.1  Volume control by voice (up, down, mute)
+[ ] 6.2  System info (battery, CPU, RAM)
+[ ] 6.3  Timers and reminders
+[ ] 6.4  Voice notes (save spoken notes to a text file)
+[ ] 6.5  Screenshot by voice
+[ ] 6.6  Music / media control (play, pause, next)
+[ ] 6.7  LLM-driven tool calling (LLM picks the tool as JSON)
+[ ] 6.8  Persistent conversation memory across runs
+[ ] 6.9  Conversation log file
+[ ] 6.10 Better voice (higher quality offline TTS)
+[ ] 6.11 Custom wake word / wake-word sensitivity setting
+[ ] 6.12 Simple GUI (status window)
+[ ] 6.13 Multi-language support (Hindi)
+
+
+KNOWN ISSUES
+------------
+- Smart App Control (Windows) blocks unrecognised compiled packages
+  (scikit-learn, ctranslate2). The app starts only when Windows allows them.
+- If the wake word is missed, check the [debug] lines: a mic level of 0 means
+  the mic is muted or used by another app.

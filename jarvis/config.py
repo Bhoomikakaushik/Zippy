@@ -1,0 +1,30 @@
+"""All settings, plus the voice-command data from commands.json."""
+import json
+import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# ---------------- Audio ----------------
+SR, CHUNK = 16000, 1280            # 80 ms chunks (what openWakeWord expects)
+WAKE, THRESH = "hey_jarvis", 0.25
+SILENCE_SECS, MAX_SECS = 1.0, 8
+FOLLOWUP_SECS = 6                  # after a reply, keep listening this long without the wake word
+LANGUAGE = "en"                    # None = auto-detect
+WHISPER_SIZE = "small"
+
+# ---------------- Brain ----------------
+ONLINE_TOOLS = True                # False = fully offline mode (no weather/news/wiki)
+LLM_MODEL = "qwen3:4b"          # fits a 4 GB GPU. Try "gemma3:1b" if slow
+MAX_HISTORY = 6                    # past messages the LLM remembers
+SYSTEM_PROMPT = (
+    "You are Jarvis, a friendly voice assistant. Your replies are spoken aloud, "
+    "so answer in one to three short sentences. Use plain text only: no markdown, "
+    "no lists, no emojis, no code blocks."
+)
+DEFAULT_CITY = "Jabalpur"          # used when you just say "what's the weather"
+TIMEOUT = 8                        # seconds to wait for online tools
+
+DEBUG = True                       # prints mic level + wake score every 2 s. Set False for the demo
+
+with open(os.path.join(ROOT, "commands.json"), encoding="utf-8") as f:
+    COMMANDS = json.load(f)

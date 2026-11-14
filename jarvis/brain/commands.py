@@ -1,0 +1,59 @@
+"""Instant offline commands defined in commands.json (apps, websites, search, time, date ...)."""
+import datetime
+import re
+import subprocess
+import urllib.parse
+import webbrowser
+
+from jarvis.audio.tts import speak
+from jarvis.brain import llm
+from jarvis.config import COMMANDS
+
+
+def has_phrase(cmd, phrase):
+    return re.search(r"\b" + re.escape(phrase) + r"\b", cmd) is not None
+
+
+def open_target(name, mic):
+    """Open an app or website, but ONLY if it is whitelisted in commands.json."""
+    name = name.strip()
+    if name in COMMANDS["apps"]:
+        speak(f"Opening {name}.", mic)
+        subprocess.Popen(f'start "" {COMMANDS["apps"][name]}', shell=True)
+    elif name in COMMANDS["websites"]:
+        speak(f"Opening {name}.", mic)
+        webbrowser.open(COMMANDS["websites"][name])
+    else:
+        speak(f"I don't know how to open {name}. You can add it to commands.json.", mic)
+
+
+def try_commands(cmd, mic):
+    """Return None if no command matched, else True/False (keep running?)."""
+    # 1) "open <app/site>"
+    m = re.match(r"^(open|launch|start) (.+)$", cmd)
+    if m:
+        open_target(m.group(2), mic)
+        return True
+
+    # 2) "search for ...", "play ..."
+    for prefix, url in COMMANDS["prefixes"].items():
+        m = re.match(rf"^{re.escape(prefix)}( for)? (.+)$", cmd)
+        if m:
+            q = m.group(2)
+            speak(f"{prefix.capitalize()}: {q}.", mic)
+            webbrowser.open(url.format(q=urllib.parse.quote(q)))
+            return True
+
+    # 3) fixed intents with reply templates (time, date, name, exit ...)
+    now = datetime.datetime.now()
+    for intent in COMMANDS["intents"]:
+        if any(has_phrase(cmd, k) for k in intent["keywords"]):
+            reply = intent["reply"].format(
+                time=now.strftime("%I:%M %p").lstrip("0"),
+                date=now.strftime("%A, %d %B %Y"),
+            )
+            if intent.get("clear_memory"):
+                llm.clear_history()
+            speak(reply, mic)
+            return not intent.get("exit", False)
+    return None

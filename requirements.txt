@@ -1,0 +1,7 @@
+openwakeword
+faster-whisper
+sounddevice
+numpy
+pyttsx3
+ollama
+requests

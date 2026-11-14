@@ -1,0 +1,55 @@
+{
+  "apps": {
+    "notepad": "notepad",
+    "calculator": "calc",
+    "paint": "mspaint",
+    "command prompt": "cmd",
+    "file explorer": "explorer",
+    "task manager": "taskmgr",
+    "settings": "ms-settings:",
+    "chrome": "chrome",
+    "edge": "msedge",
+    "word": "winword",
+    "excel": "excel",
+    "powerpoint": "powerpnt",
+    "vs code": "code"
+  },
+  "websites": {
+    "youtube": "https://www.youtube.com",
+    "google": "https://www.google.com",
+    "github": "https://github.com",
+    "gmail": "https://mail.google.com",
+    "chat gpt": "https://chatgpt.com",
+    "wikipedia": "https://www.wikipedia.org"
+  },
+  "prefixes": {
+    "search": "https://www.google.com/search?q={q}",
+    "google": "https://www.google.com/search?q={q}",
+    "play": "https://www.youtube.com/results?search_query={q}",
+    "wikipedia": "https://en.wikipedia.org/w/index.php?search={q}"
+  },
+  "intents": [
+    {
+      "keywords": ["what time", "whats the time", "time is it", "current time", "tell me the time", "time now"],
+      "reply": "It is {time}."
+    },
+    {
+      "keywords": ["what date", "whats the date", "todays date", "what day is it", "current date"],
+      "reply": "Today is {date}."
+    },
+    {
+      "keywords": ["your name", "who are you"],
+      "reply": "I am Jarvis, your offline voice assistant."
+    },
+    {
+      "keywords": ["clear memory", "forget everything"],
+      "reply": "Okay, I have cleared my conversation memory.",
+      "clear_memory": true
+    },
+    {
+      "keywords": ["stop", "exit", "quit", "goodbye", "shut down"],
+      "reply": "Goodbye!",
+      "exit": true
+    }
+  ]
+}

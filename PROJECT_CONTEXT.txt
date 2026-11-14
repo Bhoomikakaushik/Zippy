@@ -1,0 +1,167 @@
+JARVIS VOICE ASSISTANT - PROJECT CONTEXT FILE
+=============================================
+Give this file to any new LLM session TOGETHER WITH the current source files
+(main.py, commands.json and everything in the jarvis/ folder) and FEATURES.txt.
+If something is not stated here or visible in those files, ASK the user.
+Do not guess, do not invent features, do not change the architecture.
+
+
+1. WHAT THIS PROJECT IS
+-----------------------
+A college-level project: a voice assistant for Windows, called "Jarvis".
+You say "Hey Jarvis", then a command. It transcribes the speech, runs
+instant commands from a JSON file (apps, websites, time, date), uses optional
+online tools (weather, news, Wikipedia), and otherwise answers using a LOCAL
+LLM, then speaks the answer aloud. After a reply it keeps listening for a
+follow-up for a few seconds without the wake word.
+
+Design principle: OFFLINE-FIRST CORE with OPTIONAL ONLINE TOOLS.
+Everything runs on the user's machine except the online tools
+(jarvis/brain/tools.py) and the one-time model downloads.
+
+
+2. USER ENVIRONMENT
+-------------------
+- OS: Windows
+- Project folder: C:\Users\bhoom\Notes\Zippy  (virtual environment: .venv)
+- Run command: python main.py (from the project folder, venv activated, PowerShell)
+- GPU: 4 GB. Whisper runs on CPU so the GPU stays free for the LLM.
+- Location: India. Timezone Asia/Calcutta (UTC+05:30).
+- Python packages:
+    openwakeword faster-whisper sounddevice numpy pyttsx3 ollama requests
+- Ollama is installed separately (ollama.com). Model: llama3.2:3b
+  (alternative if slow: gemma3:1b)
+- Windows Smart App Control blocks unrecognised compiled packages
+  (scikit-learn, ctranslate2). If a new "Application Control policy has blocked
+  this file" error appears for a package, it is this policy, not the code.
+
+
+3. PROJECT STRUCTURE
+--------------------
+Zippy/
+  main.py                    Entry point. Calls jarvis.assistant.run(), handles Ctrl+C.
+  commands.json              Data for the command router (apps, websites, prefixes, intents).
+  FEATURES.txt               Feature checklist. Update after every finished feature.
+  PROJECT_CONTEXT.txt        This file.
+  jarvis/
+    config.py                ALL settings + loads commands.json into COMMANDS.
+    assistant.py             Main loop: wake word -> conversation -> back to waiting.
+    audio/                   EARS AND VOICE
+      mic.py                 Open mic, read chunks, RMS, calibrate, record_command.
+      wakeword.py            WakeWord class (openWakeWord).
+      stt.py                 SpeechToText class (faster-whisper).
+      tts.py                 say() and speak() (pyttsx3).
+    brain/                   DECISIONS
+      router.py              handle(): commands first, online tools second, LLM last.
+      commands.py            Instant commands from commands.json.
+      tools.py               Online tools: weather, news, Wikipedia.
+      llm.py                 Ollama chat, streaming, short-term memory.
+
+Dependency direction (no cycles): config <- audio <- brain <- assistant <- main.
+brain imports audio.tts only; audio never imports brain.
+
+
+4. ARCHITECTURE (request flow)
+------------------------------
+mic stream (16 kHz, int16, 80 ms chunks)
+  -> WakeWord.score(chunk) > THRESH
+  -> conversation loop (assistant.converse), active until no speech for FOLLOWUP_SECS:
+     -> record_command (stops after ~1 s of silence, max 8 s)
+     -> SpeechToText.transcribe
+     -> router.handle(text, mic):
+          1. clean(text)               lowercase, punctuation removed ("whats the time")
+          2. commands.try_commands     open/launch/start <name>, prefixes (search, play ...),
+                                       intents (time, date, name, clear memory, exit)
+          3. tools.try_tools           only if ONLINE_TOOLS: weather, news, wikipedia
+          4. llm.ask                   Ollama streaming chat, spoken sentence by sentence
+     -> speak/say (pyttsx3) -> listen for a follow-up without the wake word
+  -> after FOLLOWUP_SECS of silence, an empty transcript or "goodbye", return to
+     waiting for "Hey Jarvis" (goodbye also ends the program)
+
+Order matters: JSON commands first, online tools second, LLM last.
+
+
+5. KEY FUNCTIONS
+----------------
+audio/mic.py
+  open_mic()                   sounddevice InputStream (SR, CHUNK, int16, mono).
+  read_chunk(mic)              One CHUNK of samples as a 1-D array.
+  rms(chunk)                   Loudness of a chunk.
+  calibrate(mic)               Returns max(300, ambient RMS * 3).
+  record_command(mic, rms, wait=None)
+                               Returns float32 audio in [-1, 1]. With wait=seconds it
+                               returns None if speech doesn't start in time.
+audio/wakeword.py
+  WakeWord().score(chunk)      Wake word score. .reset() clears its buffer.
+audio/stt.py
+  SpeechToText().transcribe(audio)   Returns text.
+audio/tts.py
+  say(text)                    Speaks. Creates a NEW pyttsx3 engine each call
+                               (a reused engine went silent on Windows).
+  speak(text, mic)             Prints "Jarvis: ...", stops mic, say(), restarts mic.
+brain/commands.py
+  has_phrase, open_target      Opens ONLY apps/websites whitelisted in commands.json.
+  try_commands(cmd, mic)       None (no match) or True/False (keep running).
+brain/tools.py
+  weather(city=None), news(count=3), wiki(topic), try_tools(cmd) -> str|None.
+  Network failures raise; router.py catches them and says it cannot reach the internet.
+brain/llm.py
+  warm_up(), ask(text, mic), clear_history(); module-level `history` list.
+brain/router.py
+  clean(text), handle(text, mic)   handle returns False to quit.
+assistant.py
+  converse(mic, stt, silence_rms)  Conversation loop. Returns False to quit.
+  run()                            Creates WakeWord and SpeechToText, warms up the LLM,
+                                   runs the mic loop and the DEBUG readout.
+
+
+6. CONFIG VALUES (jarvis/config.py)
+-----------------------------------
+SR=16000, CHUNK=1280, WAKE="hey_jarvis", THRESH=0.35, SILENCE_SECS=1.0,
+MAX_SECS=8, FOLLOWUP_SECS=6, LANGUAGE="en", WHISPER_SIZE="small",
+ONLINE_TOOLS=True, LLM_MODEL="llama3.2:3b", MAX_HISTORY=6, SYSTEM_PROMPT (short
+plain-text spoken answers, no markdown/lists/emojis), DEFAULT_CITY="Jabalpur",
+TIMEOUT=8, DEBUG=True.
+New settings go in config.py, never as constants inside other files.
+
+
+7. commands.json STRUCTURE
+--------------------------
+"apps":      { spoken name : Windows start target }
+"websites":  { spoken name : URL }
+"prefixes":  { word : URL template with {q} }     e.g. search, google, play, wikipedia
+"intents":   [ { "keywords": [...], "reply": "... {time} {date} ...",
+                 optional "clear_memory": true, optional "exit": true } ]
+New voice commands should be added here, not in code, whenever possible.
+
+
+8. RULES FOR WHOEVER CONTINUES THIS PROJECT (set by the user)
+-------------------------------------------------------------
+1. Work ONE FEATURE AT A TIME, in the order the user chooses.
+2. For each feature give COMPLETE, CLEAN code for that feature only.
+   No unfinished code, no TODO placeholders, no extra lines, no unused imports,
+   no unrequested features. Only the lines that are necessary.
+3. After a feature is delivered, update FEATURES.txt (tick it) and, if the
+   architecture, files or config changed, update this context file too.
+   Keep ALL files consistent with each other.
+4. Do not rewrite working code that is unrelated to the feature.
+5. Do not guess. If the idea, a setting or a file is unclear, ask the user.
+6. Keep the offline-first design. Anything online must stay optional and fail
+   gracefully with a spoken message.
+7. Windows only. Whitelist-based opening of apps (never run arbitrary commands
+   from speech).
+8. Spoken replies must be short and plain text.
+9. Respect the structure in section 3: audio code in jarvis/audio, decision code
+   in jarvis/brain, settings in config.py, one responsibility per file.
+10. Tell the user exactly which file(s) to add or replace (with their folder
+    path) and which pip packages to install, if any.
+
+
+9. CURRENT STATUS
+-----------------
+Built: see FEATURES.txt (sections 1 to 5).
+Verified working by the user: everything in sections 1 to 4 (user tested all of
+it before the restructure).
+Untested by the user: the multi-file restructure (section 5 of FEATURES.txt).
+The old single-file assistant.py and the old root tools.py must be deleted.
+Next step: the user chooses the next feature from FEATURES.txt section 6.
