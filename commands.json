@@ -34,6 +34,33 @@
     "mute": ["mute"],
     "unmute": ["unmute"]
   },
+    "system": {
+    "battery": [
+      "battery level",
+      "battery status",
+      "battery percentage",
+      "battery left",
+      "how much battery",
+      "check the battery"
+    ],
+    "cpu": [
+      "cpu usage",
+      "cpu load",
+      "processor usage",
+      "how busy is the cpu"
+    ],
+    "ram": [
+      "ram usage",
+      "memory usage",
+      "how much ram",
+      "how much memory"
+    ],
+    "status": [
+      "system status",
+      "system info",
+      "system information"
+    ]
+  },
   "intents": [
     {
       "keywords": ["what time", "whats the time", "time is it", "current time", "tell me the time", "time now"],
