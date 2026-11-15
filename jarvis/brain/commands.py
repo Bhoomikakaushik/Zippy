@@ -6,7 +6,7 @@ import urllib.parse
 import webbrowser
 
 from jarvis.audio.tts import speak
-from jarvis.brain import llm, volume, sysinfo
+from jarvis.brain import llm, volume, sysinfo, timers
 from jarvis.config import COMMANDS
 
 
@@ -29,6 +29,13 @@ def open_target(name, mic):
 
 def try_commands(cmd, mic):
     """Return None if no command matched, else True/False (keep running?)."""
+    # 1) timers and reminders (before "start", so "start a timer" is not "open")
+    reply = timers.handle(cmd)
+    if reply:
+        speak(reply, mic)
+        return True
+
+
     # 1) "open <app/site>"
     m = re.match(r"^(open|launch|start) (.+)$", cmd)
     if m:

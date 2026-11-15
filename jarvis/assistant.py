@@ -1,10 +1,11 @@
-"""Main loop: wake word -> conversation (record, transcribe, answer) -> back to waiting."""
+"""Main loop: announce due timers, wait for the wake word, run the conversation."""
 import time
 
 from jarvis.audio.mic import calibrate, open_mic, read_chunk, record_command, rms
 from jarvis.audio.stt import SpeechToText
+from jarvis.audio.tts import speak
 from jarvis.audio.wakeword import WakeWord
-from jarvis.brain import llm, router
+from jarvis.brain import llm, router, timers
 from jarvis.config import DEBUG, FOLLOWUP_SECS, THRESH
 
 
@@ -34,6 +35,9 @@ def run():
         print("Say 'Hey Jarvis', then your command. Ctrl+C to stop.")
         running, n, peak = True, 0, 0.0
         while running:
+            for message in timers.pop_due():
+                speak(message, mic)
+                wake.reset()
             chunk = read_chunk(mic)
             score = wake.score(chunk)
             if DEBUG:

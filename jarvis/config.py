@@ -14,7 +14,10 @@ WHISPER_SIZE = "small"
 
 # ---------------- Brain ----------------
 ONLINE_TOOLS = True                # False = fully offline mode (no weather/news/wiki)
-LLM_MODEL = "qwen3:4b"          # fits a 4 GB GPU. Try "gemma3:1b" if slow
+LLM_MODEL = "llama3.2:3b"          # fits a 4 GB GPU. Try "gemma3:1b" if slow
+LLM_THINK = None                  # qwen3 "thinks" before answering: slow, and it uses up num_predict. None = model default
+LLM_KEEP_ALIVE = "30m"            # keep the model loaded between questions (Ollama's default unloads it after 5 min)
+LLM_OPTIONS = {"num_ctx": 2048, "num_predict": 150}   # small context saves GPU memory; num_predict caps answer length
 MAX_HISTORY = 6                    # past messages the LLM remembers
 SYSTEM_PROMPT = (
     "You are Jarvis, a friendly voice assistant. Your replies are spoken aloud, "
