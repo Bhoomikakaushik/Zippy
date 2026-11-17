@@ -5,3 +5,5 @@ numpy
 pyttsx3
 ollama
 requests
+pycaw 
+mss

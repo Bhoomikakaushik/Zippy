@@ -1,28 +1,42 @@
-"""System volume control on Windows, by pressing the keyboard volume keys."""
-import ctypes
+import re
 
 from jarvis.config import VOLUME_STEP
 
-VK_MUTE, VK_DOWN, VK_UP = 0xAD, 0xAE, 0xAF
-KEYEVENTF_KEYUP = 0x0002
-muted = False                      # Windows has no mute query here; assumes unmuted at start
+
+def endpoint():
+    """Volume control of the default speakers. pycaw is imported here so a missing or blocked
+    pycaw only breaks the volume commands, not the whole assistant."""
+    from pycaw.pycaw import AudioUtilities
+    return AudioUtilities.GetSpeakers().EndpointVolume
 
 
-def press(vk, times=1):
-    for _ in range(times):
-        ctypes.windll.user32.keybd_event(vk, 0, 0, 0)
-        ctypes.windll.user32.keybd_event(vk, 0, KEYEVENTF_KEYUP, 0)
+def change(action, level=None):
+    """Apply "get", "up", "down", "set" (needs level), "mute" or "unmute". Returns the sentence to say."""
+    try:
+        volume = endpoint()
+        current = round(volume.GetMasterVolumeLevelScalar() * 100)
+        if action == "get":
+            return f"Volume is {current} percent" + (", muted." if volume.GetMute() else ".")
+        if action in ("up", "down", "set"):
+            if action != "set":
+                level = current + (VOLUME_STEP if action == "up" else -VOLUME_STEP)
+            level = max(0, min(100, level))
+            volume.SetMasterVolumeLevelScalar(level / 100, None)
+            volume.SetMute(0, None)                  # like the keyboard keys, changing the volume unmutes
+            return f"Volume {level} percent."
+        mute = action == "mute"
+        if bool(volume.GetMute()) == mute:
+            return "Already muted." if mute else "Already unmuted."
+        volume.SetMute(mute, None)
+        return "Muted." if mute else "Unmuted."
+    except Exception as e:
+        print("[volume error]", e)
+        return "Sorry, I couldn't change the volume."
 
 
-def change(action):
-    """Apply "up", "down", "mute" or "unmute". Returns the sentence to say."""
-    global muted
-    if action in ("up", "down"):
-        press(VK_UP if action == "up" else VK_DOWN, VOLUME_STEP // 2)
-        muted = False
-        return f"Volume {action}."
-    if (action == "mute") == muted:
-        return "Already muted." if muted else "Already unmuted."
-    press(VK_MUTE)
-    muted = not muted
-    return "Muted." if muted else "Unmuted."
+def set_level(cmd):
+    """Set an exact level from a command like "volume to 60" or "set volume 60 percent".
+    Returns the sentence to say, or None if cmd has no volume level."""
+    match = re.search(r"\bvolume\b(?!.*\bby\b)\D*(\d{1,3})", cmd)
+    return change("set", min(100, int(match.group(1)))) if match else None
+

@@ -6,7 +6,7 @@ import urllib.parse
 import webbrowser
 
 from jarvis.audio.tts import speak
-from jarvis.brain import llm, volume, sysinfo, timers
+from jarvis.brain import llm, volume, sysinfo, timers, screenshot
 from jarvis.config import COMMANDS
 
 
@@ -52,6 +52,10 @@ def try_commands(cmd, mic):
             return True
 
     # 3) volume: up, down, mute, unmute
+    level = volume.set_level(cmd)
+    if level:
+        speak(level, mic)
+        return True
     for action, phrases in COMMANDS["volume"].items():
         if any(has_phrase(cmd, p) for p in phrases):
             speak(volume.change(action), mic)
@@ -62,6 +66,11 @@ def try_commands(cmd, mic):
         if any(has_phrase(cmd, p) for p in phrases):
             speak(sysinfo.report(topic), mic)
             return True
+
+    # screenshot
+    if cmd in COMMANDS["screenshot"]:
+        speak(screenshot.take(), mic)
+        return True
 
 
     # 5) fixed intents with reply templates (time, date, name, exit ...)

@@ -32,36 +32,43 @@
     "up": ["volume up", "turn up the volume", "increase the volume", "raise the volume", "louder"],
     "down": ["volume down", "turn down the volume", "decrease the volume", "lower the volume", "quieter"],
     "mute": ["mute"],
-    "unmute": ["unmute"]
+    "unmute": ["unmute"],
+    "get": ["what is the volume", "what is the current volume", "current volume", "how loud is it"]
   },
     "system": {
-    "battery": [
-      "battery level",
-      "battery status",
-      "battery percentage",
-      "battery left",
-      "how much battery",
-      "check the battery"
-    ],
-    "cpu": [
-      "cpu usage",
-      "cpu load",
-      "processor usage",
-      "how busy is the cpu"
-    ],
-    "ram": [
-      "ram usage",
-      "memory usage",
-      "how much ram",
-      "how much memory"
-    ],
-    "status": [
-      "system status",
-      "system info",
-      "system information"
-    ]
-  },
-  "intents": [
+      "battery": [
+        "battery level",
+        "battery status",
+        "battery percentage",
+        "battery left",
+        "how much battery",
+        "check the battery"
+      ],
+      "cpu": [
+        "cpu usage",
+        "cpu load",
+        "processor usage",
+        "how busy is the cpu"
+      ],
+      "ram": [
+        "ram usage",
+        "memory usage",
+        "how much ram",
+        "how much memory"
+      ],
+      "status": [
+        "system status",
+        "system info",
+        "system information"
+      ]
+    },
+    "screenshot": ["screenshot", 
+    "take a screenshot", 
+    "take screenshot", 
+    "capture the screen", 
+    "capture screen", 
+    "screen capture"],
+    "intents": [
     {
       "keywords": ["what time", "whats the time", "time is it", "current time", "tell me the time", "time now"],
       "reply": "It is {time}."
