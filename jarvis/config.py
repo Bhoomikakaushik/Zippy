@@ -57,7 +57,8 @@ MAX_HISTORY = 6                    # past messages the LLM remembers
 SYSTEM_PROMPT = (
     "You are Jarvis, a friendly voice assistant. Your replies are spoken aloud, "
     "so answer in one to three short sentences. Use plain text only: no markdown, "
-    "no lists, no emojis, no code blocks."
+    "no lists, no emojis, no code blocks." \
+    "Answer directly from your own knowledge, including simple math. Only call a tool for weather, news, or looking up a person, place or thing. Never invent a tool."
 )
 DEFAULT_CITY = "Indore"          # used when you just say "what's the weather"
 TIMEOUT = 8                        # seconds to wait for online tools
@@ -65,7 +66,7 @@ VOLUME_STEP = 10                   # percent per "volume up/down"
 CPU_SAMPLE_SECS = 0.5              # how long CPU usage is measured when you ask for it
 SCREENSHOT_DIR = os.path.join(ROOT, "screenshots")   # where "take a screenshot" saves its PNG files
 NOTES_FILE = os.path.join(os.path.dirname(SCREENSHOT_DIR), "notes.txt")
-
+LLM_TOOLS = True
 DEBUG = True                       # prints mic level + wake score every 2 s. Set False for the demo
 
 with open(os.path.join(ROOT, "commands.json"), encoding="utf-8") as f:

@@ -1,10 +1,12 @@
 """Local LLM through Ollama, with short-term memory."""
+import json
 import re
 
 import ollama
 
 from jarvis.audio.tts import say, speak
-from jarvis.config import LLM_MODEL, MAX_HISTORY, SYSTEM_PROMPT
+from jarvis.config import LLM_MODEL, MAX_HISTORY, SYSTEM_PROMPT, LLM_TOOLS
+from jarvis.brain import toolspecs
 
 history = []
 
@@ -24,14 +26,85 @@ def warm_up():
         print("LLM not reachable:", e)
 
 
+def text_call(text):
+    """Some small models write a tool call as JSON text instead of using the tool channel.
+    Returns (name, arguments) if text is exactly one such call, else None."""
+    try:
+        data = json.loads(text.strip())
+    except ValueError:
+        return None
+    if isinstance(data, dict) and isinstance(data.get("name"), str):
+        args = data.get("arguments", data.get("parameters"))
+        return data["name"], args if isinstance(args, dict) else {}
+    return None
+
+
 def ask(text, mic):
+    history.append({"role": "user", "content": text})
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}] + history[-MAX_HISTORY:]
+    try:
+        stream = ollama.chat(model=LLM_MODEL, messages=messages, stream=True,
+                             tools=toolspecs.SPECS if LLM_TOOLS else None)
+        full, buf, calls = "", "", []
+        mic.stop()
+        print("Jarvis: ", end="", flush=True)
+        for chunk in stream:
+            calls += chunk["message"].get("tool_calls") or []
+            piece = chunk["message"]["content"]
+            full += piece
+            buf += piece
+            print(piece, end="", flush=True)
+            if full.lstrip().startswith("{"):        # probably a tool call written as text: do not speak yet
+                continue
+            # speak sentence by sentence so the voice starts early
+            while True:
+                m = re.search(r"[.!?]\s", buf)
+                if not m:
+                    break
+                sentence, buf = buf[: m.end()], buf[m.end():]
+                say(sentence.strip())
+        guess = text_call(full) if full.lstrip().startswith("{") else None
+        if calls:
+            call = calls[0].function
+            name, args = call.name, call.arguments
+        elif guess:
+            name, args = guess
+        else:
+            name = None
+            if buf.strip():
+                say(buf.strip())
+
+        if name:
+            result = toolspecs.run(name, args)
+            if result is None:                       # invented tool: answer the question normally, without tools
+                mic.start()
+                history.pop()
+                return ask_plain(text, mic)
+            full = result
+            print("\n" + full, end="", flush=True)
+            say(full)
+        print()
+        mic.start()
+        history.append({"role": "assistant", "content": full})
+    except Exception as e:
+        print("\nLLM error:", e)
+        try:
+            mic.start()
+        except Exception:
+            pass
+        speak("My language model is offline. Please start Ollama.", mic)
+
+
+
+def ask_plain(text, mic):
+    """Same as ask(), but without tools. ask() falls back to this when the model invents a tool."""
     history.append({"role": "user", "content": text})
     messages = [{"role": "system", "content": SYSTEM_PROMPT}] + history[-MAX_HISTORY:]
     try:
         stream = ollama.chat(model=LLM_MODEL, messages=messages, stream=True)
         full, buf = "", ""
         mic.stop()
-        print("Jarvis: ", end="", flush=True)
+        # print("Jarvis: ", end="", flush=True)
         for chunk in stream:
             piece = chunk["message"]["content"]
             full += piece

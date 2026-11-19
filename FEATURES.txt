@@ -68,11 +68,11 @@ Rule: tick a feature only after its complete, cleaned code has been delivered.
 ----------------------------------------------------------------------
 [ ] 6.1  Volume control by voice (up, down, mute)                      (verified)
 [ ] 6.2  System info (battery, CPU, RAM)                               (verified)
-[ ] 6.3  Timers and reminders
-[ ] 6.4  Voice notes (save spoken notes to a text file)
-[ ] 6.5  Screenshot by voice
+[ ] 6.3  Timers and reminders                                          (verified)
+[ ] 6.4  Voice notes (save spoken notes to a text file)                (verified)
+[ ] 6.5  Screenshot by voice                                           (verified)
 [ ] 6.6  Music / media control (play, pause, next)
-[ ] 6.7  LLM-driven tool calling (LLM picks the tool as JSON)
+[ ] 6.7  LLM-driven tool calling (LLM picks the tool as JSON)          (verified)
 [ ] 6.8  Persistent conversation memory across runs
 [ ] 6.9  Conversation log file
 [ ] 6.10 Better voice (higher quality offline TTS)
