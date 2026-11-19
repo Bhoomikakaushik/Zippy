@@ -17,7 +17,7 @@ def handle(text, mic):
     if not cmd:
         speak("Sorry, I didn't catch that.", mic)
         return True
-    result = commands.try_commands(cmd, mic)
+    result = commands.try_commands(cmd, mic, raw = None)
     if result is not None:
         return result
 

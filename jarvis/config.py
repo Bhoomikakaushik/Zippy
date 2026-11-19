@@ -64,6 +64,7 @@ TIMEOUT = 8                        # seconds to wait for online tools
 VOLUME_STEP = 10                   # percent per "volume up/down"
 CPU_SAMPLE_SECS = 0.5              # how long CPU usage is measured when you ask for it
 SCREENSHOT_DIR = os.path.join(ROOT, "screenshots")   # where "take a screenshot" saves its PNG files
+NOTES_FILE = os.path.join(os.path.dirname(SCREENSHOT_DIR), "notes.txt")
 
 DEBUG = True                       # prints mic level + wake score every 2 s. Set False for the demo
 
