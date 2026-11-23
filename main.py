@@ -1,4 +1,4 @@
-"""Jarvis voice assistant. Start with:  python main.py"""
+"""Zippy voice assistant. Start with:  python main.py"""
 from jarvis.assistant import run
 
 if __name__ == "__main__":
