@@ -22,7 +22,7 @@ def converse(mic, stt, silence_rms):
         audio = record_command(mic, silence_rms, FOLLOWUP_SECS) if running else None
         follow_up = True
     if running:
-        print("(no follow-up, say 'Hey Jarvis' again)")
+        print("(no follow-up, say 'Hey Zippy' again)")
     return running
 
 
@@ -32,7 +32,7 @@ def run():
     llm.warm_up()
     with open_mic() as mic:
         silence_rms = calibrate(mic)
-        print("Say 'Hey Jarvis', then your command. Ctrl+C to stop.")
+        print("Say 'Hey Zippy', then your command. Ctrl+C to stop.")
         running, n, peak = True, 0, 0.0
         while running:
             for message in timers.pop_due():
@@ -48,6 +48,8 @@ def run():
             if score > THRESH:
                 print("(wake word detected, listening...)")
                 wake.reset()
+                speak("Hiiii!", mic)          # NEW: greet when the wake word is heard
+                wake.reset()               # NEW: clear anything heard during the greeting
                 running = converse(mic, stt, silence_rms)
                 wake.reset()
                 time.sleep(0.5)

@@ -16,7 +16,7 @@ import requests
 
 from jarvis.config import DEFAULT_CITY, TIMEOUT
 
-HEADERS = {"User-Agent": "JarvisAssistant/1.0 (college project)"}
+HEADERS = {"User-Agent": "ZippyAssistant/1.0 (college project)"}
 
 WMO = {
     0: "clear sky", 1: "mainly clear", 2: "partly cloudy", 3: "overcast",

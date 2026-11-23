@@ -5,15 +5,34 @@ import re
 import ollama
 
 from jarvis.audio.tts import say, speak
-from jarvis.config import LLM_MODEL, MAX_HISTORY, SYSTEM_PROMPT, LLM_TOOLS
+from jarvis.config import HISTORY_FILE, LLM_MODEL, MAX_HISTORY, SYSTEM_PROMPT, LLM_TOOLS
 from jarvis.brain import toolspecs
 
-history = []
+
+def load_history():
+    """Read the saved conversation. A missing or damaged file means a fresh start."""
+    try:
+        with open(HISTORY_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return []
+    return data[-MAX_HISTORY:] if isinstance(data, list) else []
+
+
+def save_history():
+    try:
+        with open(HISTORY_FILE, "w", encoding="utf-8") as f:
+            json.dump(history[-MAX_HISTORY:], f, indent=2)
+    except OSError as e:
+        print("[memory error]", e)
+
+
+history = load_history()
 
 
 def clear_history():
     history.clear()
-
+    save_history()
 
 def warm_up():
     """Load the model into memory so the first answer isn't slow."""
@@ -75,7 +94,7 @@ def ask(text, mic):
                 say(buf.strip())
 
         if name:
-            result = toolspecs.run(name, args)
+            result = toolspecs.run(name, args, text)
             if result is None:                       # invented tool: answer the question normally, without tools
                 mic.start()
                 history.pop()
@@ -86,6 +105,7 @@ def ask(text, mic):
         print()
         mic.start()
         history.append({"role": "assistant", "content": full})
+        save_history()
     except Exception as e:
         print("\nLLM error:", e)
         try:
@@ -104,7 +124,7 @@ def ask_plain(text, mic):
         stream = ollama.chat(model=LLM_MODEL, messages=messages, stream=True)
         full, buf = "", ""
         mic.stop()
-        # print("Jarvis: ", end="", flush=True)
+        # print("Zippy: ", end="", flush=True)
         for chunk in stream:
             piece = chunk["message"]["content"]
             full += piece
@@ -122,6 +142,7 @@ def ask_plain(text, mic):
         print()
         mic.start()
         history.append({"role": "assistant", "content": full})
+        save_history()
     except Exception as e:
         print("\nLLM error:", e)
         try:

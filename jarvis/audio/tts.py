@@ -17,8 +17,8 @@ def say(text):
 
 
 def speak(text, mic):
-    """Speak text. The mic is paused so Jarvis doesn't hear himself."""
-    print("Jarvis:", text)
+    """Speak text. The mic is paused so Zippy doesn't hear himself."""
+    print("Zippy:", text)
     mic.stop()
     say(text)
     mic.start()

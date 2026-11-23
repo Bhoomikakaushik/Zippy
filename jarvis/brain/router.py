@@ -15,7 +15,7 @@ def handle(text, mic, stt, silence_rms):
     """Answer one spoken command. Returns False to shut the assistant down."""
     cmd = clean(text)
     if not cmd:
-        speak("Sorry, I didn't catch that.", mic)
+        # speak("Sorry, I didn't catch that.", mic)
         return True
     result = commands.try_commands(cmd, mic, stt, silence_rms)
     if result is not None:

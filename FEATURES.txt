@@ -75,7 +75,7 @@ Rule: tick a feature only after its complete, cleaned code has been delivered.
 [ ] 6.7  LLM-driven tool calling (LLM picks the tool as JSON)          (verified)
 [ ] 6.8  Persistent conversation memory across runs
 [ ] 6.9  Conversation log file
-[ ] 6.10 Better voice (higher quality offline TTS)
+[ ] 6.10 Better voice (higher quality offline TTS)      
 [ ] 6.11 Custom wake word / wake-word sensitivity setting
 [ ] 6.12 Simple GUI (status window)
 [ ] 6.13 Multi-language support (Hindi)
@@ -87,3 +87,4 @@ KNOWN ISSUES
   (scikit-learn, ctranslate2). The app starts only when Windows allows them.
 - If the wake word is missed, check the [debug] lines: a mic level of 0 means
   the mic is muted or used by another app.
+

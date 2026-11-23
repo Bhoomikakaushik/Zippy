@@ -1,4 +1,6 @@
 """Tools the local LLM may call (Ollama tool calling). Whitelist: only these three can ever run."""
+
+import re
 from jarvis.brain import tools
 
 SPECS = [
@@ -19,8 +21,10 @@ SPECS = [
             "required": ["topic"]}}},
 ]
 
+ABOUT_USER = re.compile(r"\b(my|me|mine|myself|our)\b", re.IGNORECASE)   # questions about the user are never looked up
 
-def run(name, args):
+
+def run(name, args, question=""):
     """Run one tool call chosen by the LLM. Returns the sentence to say, or None if the call is invalid."""
     try:
         if name == "weather":
@@ -30,7 +34,7 @@ def run(name, args):
             return tools.news()
         if name == "wiki":
             topic = args.get("topic")
-            if isinstance(topic, str) and topic.strip():
+            if isinstance(topic, str) and topic.strip() and not ABOUT_USER.search(question):
                 return tools.wiki(topic.strip()) or "I couldn't find anything about that."
     except Exception as e:
         print("[tool error]", e)

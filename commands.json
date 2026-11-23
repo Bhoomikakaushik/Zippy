@@ -1,93 +1,301 @@
 {
   "apps": {
     "notepad": "notepad",
+    "note pad": "notepad",
+    "text editor": "notepad",
     "calculator": "calc",
+    "calc": "calc",
     "paint": "mspaint",
+    "ms paint": "mspaint",
     "command prompt": "cmd",
+    "cmd": "cmd",
+    "terminal": "cmd",
+    "powershell": "powershell",
+    "power shell": "powershell",
     "file explorer": "explorer",
+    "explorer": "explorer",
+    "files": "explorer",
+    "this pc": "explorer",
     "task manager": "taskmgr",
     "settings": "ms-settings:",
+    "control panel": "control",
+    "snipping tool": "snippingtool",
     "chrome": "chrome",
+    "google chrome": "chrome",
     "edge": "msedge",
+    "microsoft edge": "msedge",
     "word": "winword",
+    "microsoft word": "winword",
     "excel": "excel",
+    "microsoft excel": "excel",
     "powerpoint": "powerpnt",
-    "vs code": "code"
+    "power point": "powerpnt",
+    "microsoft powerpoint": "powerpnt",
+    "vs code": "code",
+    "vscode": "code",
+    "v s code": "code",
+    "visual studio code": "code"
   },
   "websites": {
     "youtube": "https://www.youtube.com",
+    "you tube": "https://www.youtube.com",
     "google": "https://www.google.com",
     "github": "https://github.com",
+    "git hub": "https://github.com",
     "gmail": "https://mail.google.com",
+    "g mail": "https://mail.google.com",
+    "email": "https://mail.google.com",
     "chat gpt": "https://chatgpt.com",
-    "wikipedia": "https://www.wikipedia.org"
+    "chatgpt": "https://chatgpt.com",
+    "claude": "https://claude.ai",
+    "wikipedia": "https://www.wikipedia.org",
+    "wiki": "https://www.wikipedia.org",
+    "google maps": "https://maps.google.com",
+    "maps": "https://maps.google.com",
+    "google drive": "https://drive.google.com",
+    "drive": "https://drive.google.com",
+    "google translate": "https://translate.google.com",
+    "translate": "https://translate.google.com",
+    "stack overflow": "https://stackoverflow.com",
+    "reddit": "https://www.reddit.com",
+    "linkedin": "https://www.linkedin.com",
+    "instagram": "https://www.instagram.com",
+    "whatsapp web": "https://web.whatsapp.com",
+    "netflix": "https://www.netflix.com",
+    "amazon": "https://www.amazon.in"
   },
   "prefixes": {
+    "search for": "https://www.google.com/search?q={q}",
     "search": "https://www.google.com/search?q={q}",
+    "google search": "https://www.google.com/search?q={q}",
     "google": "https://www.google.com/search?q={q}",
+    "look up": "https://www.google.com/search?q={q}",
     "play": "https://www.youtube.com/results?search_query={q}",
-    "wikipedia": "https://en.wikipedia.org/w/index.php?search={q}"
+    "youtube": "https://www.youtube.com/results?search_query={q}",
+    "watch": "https://www.youtube.com/results?search_query={q}",
+    "wikipedia": "https://en.wikipedia.org/w/index.php?search={q}",
+    "wiki": "https://en.wikipedia.org/w/index.php?search={q}",
+    "maps": "https://www.google.com/maps/search/{q}",
+    "navigate to": "https://www.google.com/maps/search/{q}"
   },
   "volume": {
-    "up": ["volume up", "turn up the volume", "increase the volume", "raise the volume", "louder"],
-    "down": ["volume down", "turn down the volume", "decrease the volume", "lower the volume", "quieter"],
-    "mute": ["mute"],
-    "unmute": ["unmute"],
-    "get": ["what is the volume", "what is the current volume", "current volume", "how loud is it"]
+    "up": [
+      "volume up",
+      "turn up the volume",
+      "turn up volume",
+      "turn it up",
+      "increase the volume",
+      "increase volume",
+      "raise the volume",
+      "raise volume",
+      "up the volume",
+      "make it louder",
+      "volume higher",
+      "louder"
+    ],
+    "down": [
+      "volume down",
+      "turn down the volume",
+      "turn down volume",
+      "turn it down",
+      "decrease the volume",
+      "decrease volume",
+      "lower the volume",
+      "lower volume",
+      "reduce the volume",
+      "reduce volume",
+      "make it quieter",
+      "volume lower",
+      "quieter",
+      "softer"
+    ],
+    "mute": [
+      "mute",
+      "mute the volume",
+      "mute the sound",
+      "mute sound",
+      "mute the audio",
+      "mute audio"
+    ],
+    "unmute": [
+      "unmute",
+      "unmute the volume",
+      "unmute the sound",
+      "unmute sound",
+      "unmute the audio",
+      "unmute audio",
+      "turn the sound on",
+      "sound on"
+    ],
+    "get": [
+      "what is the volume",
+      "what is the current volume",
+      "whats the volume",
+      "current volume",
+      "volume level",
+      "check the volume",
+      "tell me the volume",
+      "how loud is it"
+    ]
   },
-    "system": {
-      "battery": [
-        "battery level",
-        "battery status",
-        "battery percentage",
-        "battery left",
-        "how much battery",
-        "check the battery"
-      ],
-      "cpu": [
-        "cpu usage",
-        "cpu load",
-        "processor usage",
-        "how busy is the cpu"
-      ],
-      "ram": [
-        "ram usage",
-        "memory usage",
-        "how much ram",
-        "how much memory"
-      ],
-      "status": [
-        "system status",
-        "system info",
-        "system information"
-      ]
-    },
-    "screenshot": ["screenshot", 
-    "take a screenshot", 
-    "take screenshot", 
-    "capture the screen", 
-    "capture screen", 
-    "screen capture"],
-    "intents": [
+  "system": {
+    "battery": [
+      "battery level",
+      "battery status",
+      "battery percentage",
+      "battery left",
+      "battery remaining",
+      "how much battery",
+      "how much charge",
+      "check the battery",
+      "check battery",
+      "is the battery low",
+      "what is the battery"
+    ],
+    "cpu": [
+      "cpu usage",
+      "cpu load",
+      "cpu status",
+      "processor usage",
+      "processor load",
+      "how busy is the cpu",
+      "how is the cpu",
+      "check the cpu"
+    ],
+    "ram": [
+      "ram usage",
+      "ram status",
+      "memory usage",
+      "memory status",
+      "how much ram",
+      "how much memory",
+      "check the ram",
+      "check the memory"
+    ],
+    "status": [
+      "system status",
+      "system info",
+      "system information",
+      "system stats",
+      "computer status",
+      "how is the system",
+      "how is my computer"
+    ]
+  },
+  "screenshot": [
+    "screenshot",
+    "screen shot",
+    "take a screenshot",
+    "take a screen shot",
+    "take screenshot",
+    "take a picture of the screen",
+    "capture the screen",
+    "capture my screen",
+    "capture screen",
+    "screen capture",
+    "grab the screen",
+    "snap the screen"
+  ],
+  "intents": [
     {
-      "keywords": ["what time", "whats the time", "time is it", "current time", "tell me the time", "time now"],
+      "keywords": [
+        "what time",
+        "whats the time",
+        "what is the time",
+        "time is it",
+        "current time",
+        "tell me the time",
+        "tell me the current time",
+        "time now",
+        "time please"
+      ],
       "reply": "It is {time}."
     },
     {
-      "keywords": ["what date", "whats the date", "todays date", "what day is it", "current date"],
+      "keywords": [
+        "what date",
+        "whats the date",
+        "what is the date",
+        "todays date",
+        "what is todays date",
+        "tell me the date",
+        "tell me todays date",
+        "what day is it",
+        "what day is today",
+        "which day is it",
+        "current date",
+        "date today"
+      ],
       "reply": "Today is {date}."
     },
     {
-      "keywords": ["your name", "who are you"],
-      "reply": "I am Jarvis, your offline voice assistant."
+      "keywords": [
+        "your name",
+        "who are you",
+        "what are you",
+        "tell me your name",
+        "introduce yourself"
+      ],
+      "reply": "I am Zippy, your offline voice assistant."
     },
     {
-      "keywords": ["clear memory", "forget everything"],
+      "keywords": [
+        "how are you",
+        "how are you doing",
+        "how do you feel"
+      ],
+      "reply": "I am doing great, thank you for asking!"
+    },
+    {
+      "keywords": [
+        "thank you",
+        "thanks",
+        "thank you zippy"
+      ],
+      "reply": "You are welcome!"
+    },
+    {
+      "keywords": [
+        "what can you do",
+        "what are your features",
+        "what are your abilities",
+        "how can you help"
+      ],
+      "reply": "I can open apps and websites, search the web, control the volume, take screenshots, check your battery, CPU and memory, set timers, and chat with you."
+    },
+    {
+      "keywords": [
+        "clear memory",
+        "clear your memory",
+        "clear the conversation",
+        "forget everything",
+        "forget it all",
+        "forget our conversation",
+        "reset memory",
+        "reset conversation",
+        "erase memory",
+        "start over",
+        "new conversation"
+      ],
       "reply": "Okay, I have cleared my conversation memory.",
       "clear_memory": true
     },
     {
-      "keywords": ["stop", "exit", "quit", "goodbye", "shut down"],
+      "keywords": [
+        "stop",
+        "exit",
+        "quit",
+        "goodbye",
+        "good bye",
+        "bye bye",
+        "bye",
+        "see you later",
+        "go to sleep",
+        "shut down",
+        "shutdown",
+        "that is all",
+        "that will be all"
+      ],
       "reply": "Goodbye!",
       "exit": true
     }
