@@ -11,13 +11,13 @@ def clean(text):
     return re.sub(r"\s+", " ", text).strip()
 
 
-def handle(text, mic):
+def handle(text, mic, stt, silence_rms):
     """Answer one spoken command. Returns False to shut the assistant down."""
     cmd = clean(text)
     if not cmd:
         speak("Sorry, I didn't catch that.", mic)
         return True
-    result = commands.try_commands(cmd, mic, raw = None)
+    result = commands.try_commands(cmd, mic, stt, silence_rms)
     if result is not None:
         return result
 

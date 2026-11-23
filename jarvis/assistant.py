@@ -18,7 +18,7 @@ def converse(mic, stt, silence_rms):
         print("Heard:", text)
         if not text and follow_up:
             break
-        running = router.handle(text, mic)
+        running = router.handle(text, mic, stt, silence_rms)
         audio = record_command(mic, silence_rms, FOLLOWUP_SECS) if running else None
         follow_up = True
     if running:
