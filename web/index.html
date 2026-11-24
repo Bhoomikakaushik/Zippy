@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Zippy</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --glass: rgba(10,16,38,.55); --line: rgba(140,180,255,.18); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #02030a; color: #e8f1ff;
+    font-family: "Segoe UI", system-ui, sans-serif; user-select: none; }
+  canvas { position: fixed; inset: 0; display: block; touch-action: none; }
+  #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .label { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 11px; font-weight: 600;
+    letter-spacing: .16em; text-transform: uppercase; text-shadow: 0 0 10px currentColor, 0 1px 3px #000;
+    transition: font-size .3s, opacity .25s; will-change: transform; }
+  .label.on { font-size: 16px; color: #fff !important; }
+  .panel { position: fixed; background: var(--glass); border: 1px solid var(--line); border-radius: 14px;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  #info { top: 22px; left: 26px; padding: 14px 18px; width: min(300px, 80vw); font-size: 13px; line-height: 1.5; color: #c9d8f5; }
+  #info .hint { font-size: 12px; letter-spacing: .06em; color: #8aa0c8; }
+  #info .t { font-size: 17px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+  #info .t i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 10px;
+    background: currentColor; box-shadow: 0 0 10px currentColor; }
+  #info .g { margin-top: 10px; font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: #8aa0c8; }
+  #info p { margin: 6px 0 0; }
+  #info .ex { margin-top: 4px; padding: 4px 10px; border-left: 2px solid var(--line); color: #fff; }
+  #status { top: 22px; right: 26px; padding: 10px 16px; display: flex; align-items: center; gap: 10px; font-size: 13px; letter-spacing: .08em; }
+  #dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; color: #8aa0c8;
+    box-shadow: 0 0 12px currentColor; transition: color .4s; }
+  #caption { left: 50%; bottom: 28px; transform: translateX(-50%); width: min(760px, 90vw);
+    padding: 14px 22px; text-align: center; min-height: 74px; pointer-events: none; }
+  #heard { font-size: 13px; color: #8aa0c8; letter-spacing: .04em; min-height: 18px; }
+  #reply { margin-top: 6px; font-size: 18px; line-height: 1.35; color: #fff; min-height: 24px; }
+  #log { left: 26px; bottom: 28px; padding: 12px 16px; font: 12px/1.7 Consolas, monospace; color: #9db4de; min-width: 190px; pointer-events: none; }
+  #log:empty { display: none; }
+  #legend { right: 26px; bottom: 28px; padding: 10px 16px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; pointer-events: none; }
+  #legend div { margin: 6px 0; color: #9db4de; }
+  #legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 9px;
+    background: currentColor; box-shadow: 0 0 8px currentColor; }
+</style>
+<script type="importmap">{ "imports": { "three": "./three.module.js" } }</script>
+</head>
+<body>
+<div id="labels"></div>
+<div id="info" class="panel"></div>
+<div id="status" class="panel"><i id="dot"></i><span id="state">Connecting</span></div>
+<div id="log" class="panel"></div>
+<div id="caption" class="panel"><div id="heard"></div><div id="reply"></div></div>
+<div id="legend" class="panel">
+  <div style="color:#ffc940"><i></i>LLM brain</div>
+  <div style="color:#ff5fd2"><i></i>Online tools</div>
+  <div style="color:#36d1ff"><i></i>Offline skills</div>
+  <div style="color:#5dffb0"><i></i>Ears &amp; voice</div>
+  <div style="color:#a78bfa"><i></i>Memory</div>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+
+THREE.ColorManagement.enabled = false;
+const clamp = THREE.MathUtils.clamp;
+const $ = id => document.getElementById(id);
+const css = hex => "#" + hex.toString(16).padStart(6, "0");
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+// ---------------------------------------------------------------- scene
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 1500);
+const world = new THREE.Group();
+scene.add(world);
+const additive = { blending: THREE.AdditiveBlending, transparent: true, depthWrite: false };
+
+function glowTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d"), grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.25, "rgba(255,255,255,.55)");
+  grad.addColorStop(0.6, "rgba(255,255,255,.12)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+const glow = glowTexture();
+
+const NOISE = `
+float h3(vec3 p){ p = fract(p*0.3183099+0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float vnoise(vec3 x){
+  vec3 i = floor(x); vec3 f = fract(x); f = f*f*(3.0-2.0*f);
+  return mix(mix(mix(h3(i),h3(i+vec3(1.0,0.0,0.0)),f.x), mix(h3(i+vec3(0.0,1.0,0.0)),h3(i+vec3(1.0,1.0,0.0)),f.x), f.y),
+             mix(mix(h3(i+vec3(0.0,0.0,1.0)),h3(i+vec3(1.0,0.0,1.0)),f.x), mix(h3(i+vec3(0.0,1.0,1.0)),h3(i+vec3(1.0,1.0,1.0)),f.x), f.y), f.z);
+}
+float fbm(vec3 p){ float v = 0.0, a = 0.5; for(int i = 0; i < 5; i++){ v += a*vnoise(p); p *= 2.02; a *= 0.5; } return v; }
+`;
+
+// ---------------------------------------------------------------- nebula + stars
+const nebula = new THREE.Mesh(
+  new THREE.SphereGeometry(700, 48, 32),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    uniforms: { uTime: { value: 0 }, uTint: { value: new THREE.Color(0x000000) } },
+    vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: NOISE + `
+      uniform float uTime; uniform vec3 uTint; varying vec3 vDir;
+      void main(){
+        vec3 d = normalize(vDir);
+        float n = fbm(d*2.2 + vec3(uTime*0.010, 0.0, uTime*0.006));
+        float m = fbm(d*4.0 - vec3(0.0, uTime*0.008, 0.0) + 5.0);
+        vec3 col = vec3(0.012, 0.016, 0.045);
+        col += vec3(0.20, 0.06, 0.38) * smoothstep(0.35, 0.85, n) * 0.9;
+        col += vec3(0.02, 0.30, 0.55) * smoothstep(0.45, 0.90, m) * 0.6;
+        col += uTint * 0.13 * smoothstep(0.30, 0.90, n);
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  })
+);
+nebula.renderOrder = -10;
+scene.add(nebula);
+
+const SN = 2600, sPos = new Float32Array(SN * 3), sSize = new Float32Array(SN), sPhase = new Float32Array(SN);
+for (let i = 0; i < SN; i++) {
+  const u = Math.random() * 2 - 1, a = Math.random() * 6.283, s = Math.sqrt(1 - u * u), R = 250 + Math.random() * 350;
+  sPos.set([s * Math.cos(a) * R, u * R, s * Math.sin(a) * R], i * 3);
+  sSize[i] = 1 + Math.random() * Math.random() * 3.5;
+  sPhase[i] = Math.random() * 6.283;
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute("position", new THREE.BufferAttribute(sPos, 3));
+starGeo.setAttribute("aSize", new THREE.BufferAttribute(sSize, 1));
+starGeo.setAttribute("aPhase", new THREE.BufferAttribute(sPhase, 1));
+const starMat = new THREE.ShaderMaterial({
+  ...additive,
+  uniforms: { uTime: { value: 0 }, uPx: { value: renderer.getPixelRatio() } },
+  vertexShader: `attribute float aSize; attribute float aPhase; uniform float uTime; uniform float uPx; varying float vA;
+    void main(){ gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_PointSize = aSize*uPx; vA = 0.6 + 0.4*sin(uTime*1.3 + aPhase); }`,
+  fragmentShader: `varying float vA;
+    void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d); gl_FragColor = vec4(vec3(0.8, 0.9, 1.0)*vA, a*vA); }`,
+});
+const stars = new THREE.Points(starGeo, starMat);
+stars.frustumCulled = false;
+scene.add(stars);
+
+// ---------------------------------------------------------------- nodes
+const NODES = {
+  llm:       { name: "LLM Model", group: "Brain", color: 0xffc940, r: 3.6,
+    info: "The main brain. A local model answers anything the instant commands and tools cannot.",
+    say: ["what is the capital of France", "explain gravity simply"] },
+  memory:    { name: "Memory", group: "Memory", color: 0xa78bfa, r: 1.6,
+    info: "Conversation memory, saved between runs.",
+    say: ["clear memory"] },
+  mic:       { name: "Ears", group: "Ears & voice", color: 0x5dffb0, r: 1.5,
+    info: "Listens for the wake word, records you and turns speech into text.", say: [] },
+  voice:     { name: "Voice", group: "Ears & voice", color: 0x5dffb0, r: 1.5,
+    info: "Speaks every reply aloud.", say: [] },
+  news:      { name: "News", group: "Online tool", color: 0xff5fd2, r: 2.0,
+    info: "Top news headlines. Needs internet.",
+    say: ["tell me the news"] },
+  weather:   { name: "Weather", group: "Online tool", color: 0xff5fd2, r: 2.0,
+    info: "Live weather for a city. Needs internet.",
+    say: ["what is the weather in Mumbai"] },
+  wikipedia: { name: "Wikipedia", group: "Online tool", color: 0xff5fd2, r: 1.9,
+    info: "Short summaries of people, places and things. Needs internet.",
+    say: ["who is Albert Einstein"] },
+  browser:   { name: "Browser", group: "Offline skill", color: 0x36d1ff, r: 1.9,
+    info: "Opens websites, searches the web and plays YouTube.",
+    say: ["open youtube", "search for python tutorials", "play lofi music"] },
+  apps:      { name: "Apps", group: "Offline skill", color: 0x36d1ff, r: 1.8,
+    info: "Opens the Windows apps whitelisted in commands.json.",
+    say: ["open notepad", "open calculator"] },
+  files:     { name: "Files", group: "Offline skill", color: 0x36d1ff, r: 1.8,
+    info: "Opens, copies, moves, renames and deletes files in your folders. Deleted files go to the Recycle Bin.",
+    say: ["open file budget", "copy budget to desktop", "delete old report"] },
+  screenshot:{ name: "Screenshot", group: "Offline skill", color: 0x36d1ff, r: 1.7,
+    info: "Saves a picture of your screen.",
+    say: ["take a screenshot"] },
+  system:    { name: "System Info", group: "Offline skill", color: 0x36d1ff, r: 1.8,
+    info: "Battery, CPU and memory usage.",
+    say: ["battery level", "cpu usage", "system status"] },
+  volume:    { name: "Volume", group: "Offline skill", color: 0x36d1ff, r: 1.8,
+    info: "Changes or mutes the system volume.",
+    say: ["volume up", "volume down", "mute"] },
+  timers:    { name: "Reminders", group: "Offline skill", color: 0x36d1ff, r: 1.8,
+    info: "Timers and reminders.",
+    say: ["set a timer for five minutes"] },
+  notes:     { name: "Notes", group: "Offline skill", color: 0x36d1ff, r: 1.7,
+    info: "Saves a spoken note with a timestamp.",
+    say: ["take a note buy milk"] },
+  basics:    { name: "Time & Basics", group: "Offline skill", color: 0x36d1ff, r: 1.8,
+    info: "Time, date, who I am, and goodbye.",
+    say: ["what time is it", "what is the date", "goodbye"] },
+};
+// [node, distance from the LLM]. Positions are spread on a sphere, then pushed apart.
+const SHELL = [["news", 44], ["weather", 44], ["wikipedia", 44],
+  ["browser", 40], ["apps", 46], ["files", 40], ["screenshot", 46], ["system", 40], ["volume", 46],
+  ["timers", 40], ["notes", 46], ["basics", 40], ["memory", 24], ["mic", 30], ["voice", 30]];
+const MIN_GAP = 20;
+// const CROSS = [["news", "weather"], ["weather", "wikipedia"], ["wikipedia", "browser"], ["browser", "apps"],
+//   ["apps", "files"], ["files", "notes"], ["notes", "timers"], ["timers", "basics"], ["volume", "system"],
+//   ["system", "screenshot"], ["screenshot", "apps"], ["volume", "basics"], ["memory", "basics"]];
+
+
+const orbMat = color => new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: new THREE.Color(color) }, uGlow: { value: 0 }, uTime: { value: 0 } },
+  vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP;
+    void main(){ vP = normal; vN = normalize(normalMatrix*normal);
+      vec4 mv = modelViewMatrix*vec4(position,1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
+  fragmentShader: NOISE + `
+    uniform vec3 uColor; uniform float uGlow; uniform float uTime; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+    void main(){
+      float f = pow(1.0 - max(dot(normalize(vN), normalize(vV)), 0.0), 2.2);
+      float s = fbm(vP*2.0 + vec3(uTime*0.15, uTime*0.10, 0.0));
+      vec3 col = uColor*(0.35 + 0.75*s) + uColor*f*1.4 + vec3(1.0)*uGlow*(0.25 + 0.5*f) + uColor*uGlow*0.5;
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+});
+
+const labelsEl = $("labels");
+const nodes = {}, hits = [];
+function makeNode(id, def, pos) {
+  const g = new THREE.Group();
+  g.position.copy(pos);
+  world.add(g);
+  const mat = orbMat(def.color);
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(def.r, 48, 32), mat));
+  const hit = new THREE.Mesh(new THREE.SphereGeometry(def.r * 2.2, 12, 8), new THREE.MeshBasicMaterial({ visible: false }));
+  g.add(hit);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: def.color, opacity: 0.4, ...additive }));
+  halo.scale.setScalar(def.r * 7);
+  g.add(halo);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(def.r * 1.55, def.r * 1.72, 72),
+    new THREE.MeshBasicMaterial({ color: def.color, opacity: 0.3, side: THREE.DoubleSide, ...additive }));
+  ring.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
+  g.add(ring);
+  const el = document.createElement("div");
+  el.className = "label";
+  el.textContent = def.name;
+  el.style.color = css(def.color);
+  labelsEl.append(el);
+  const n = { id, def, g, mat, halo, ring, el, base: pos.clone(), phase: Math.random() * 6.28,
+    pulse: 0, hold: 0, s: 1, uses: 0, color: new THREE.Color(def.color) };
+  hit.userData.node = n;
+  hits.push(hit);
+  return (nodes[id] = n);
+}
+
+const place = { llm: new THREE.Vector3() };
+{
+  const pts = SHELL.map(([, R], i) => {
+    const y = 1 - (2 * (i + 0.5)) / SHELL.length, rr = Math.sqrt(1 - y * y), a = i * 2.39996;
+    return new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr).multiplyScalar(R);
+  });
+  for (let it = 0; it < 200; it++) {
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+      const d = pts[i].clone().sub(pts[j]), len = d.length() || 0.01;
+      if (len < MIN_GAP) { d.multiplyScalar((MIN_GAP - len) / len / 2); pts[i].add(d); pts[j].sub(d); }
+    }
+    pts.forEach((p, i) => p.setLength(SHELL[i][1]));
+  }
+  SHELL.forEach(([id], i) => { pts[i].y *= 0.8; place[id] = pts[i]; });
+}
+for (const id in NODES) makeNode(id, NODES[id], place[id]);
+
+const sun = nodes.llm;
+const corona = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffa020, opacity: 0.2, ...additive }));
+corona.scale.setScalar(sun.def.r * 14);
+sun.g.add(corona);
+const ringA = new THREE.Mesh(new THREE.RingGeometry(6.2, 6.45, 128), new THREE.MeshBasicMaterial({ color: 0xffc940, opacity: 0.4, side: THREE.DoubleSide, ...additive }));
+const ringB = new THREE.Mesh(new THREE.RingGeometry(8.4, 8.52, 128), new THREE.MeshBasicMaterial({ color: 0xffc940, opacity: 0.22, side: THREE.DoubleSide, ...additive }));
+ringA.rotation.x = 1.25;
+ringB.rotation.set(1.9, 0.5, 0);
+sun.g.add(ringA, ringB);
+
+// ---------------------------------------------------------------- edges, pulses, sparks
+const PTS = 26, edges = [], edgeMap = {}, tmp = new THREE.Vector3();
+function makeEdge(a, b) {
+  const A = nodes[a], B = nodes[b];
+  const attr = new THREE.BufferAttribute(new Float32Array(PTS * 3), 3);
+  attr.setUsage(THREE.DynamicDrawUsage);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", attr);
+  const mat = new THREE.LineBasicMaterial({ color: A.color.clone().lerp(B.color, 0.6), opacity: 0.14, ...additive });
+  const line = new THREE.Line(geo, mat);
+  line.frustumCulled = false;
+  world.add(line);
+  const bow = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize()
+    .multiplyScalar(A.base.distanceTo(B.base) * 0.16);
+  const e = { a: A, b: B, attr, mat, bow, act: 0 };
+  edges.push(e);
+  edgeMap[a + "|" + b] = edgeMap[b + "|" + a] = e;
+}
+Object.keys(NODES).filter(id => id !== "llm").forEach(id => makeEdge("llm", id));
+// CROSS.forEach(([a, b]) => makeEdge(a, b));
+
+function edgePoint(e, p, out) {
+  const A = e.a.g.position, B = e.b.g.position, q = 1 - p;
+  const cx = (A.x + B.x) / 2 + e.bow.x, cy = (A.y + B.y) / 2 + e.bow.y, cz = (A.z + B.z) / 2 + e.bow.z;
+  return out.set(q * q * A.x + 2 * q * p * cx + p * p * B.x,
+                 q * q * A.y + 2 * q * p * cy + p * p * B.y,
+                 q * q * A.z + 2 * q * p * cz + p * p * B.z);
+}
+
+const TN = 500, tPos = new Float32Array(TN * 3), tCol = new Float32Array(TN * 3), tBase = new Float32Array(TN * 3), tLife = new Float32Array(TN);
+let tHead = 0;
+const trailGeo = new THREE.BufferGeometry();
+const tPosAttr = new THREE.BufferAttribute(tPos, 3), tColAttr = new THREE.BufferAttribute(tCol, 3);
+tPosAttr.setUsage(THREE.DynamicDrawUsage);
+tColAttr.setUsage(THREE.DynamicDrawUsage);
+trailGeo.setAttribute("position", tPosAttr);
+trailGeo.setAttribute("color", tColAttr);
+const trail = new THREE.Points(trailGeo, new THREE.PointsMaterial({ size: 1.8, map: glow, vertexColors: true, ...additive }));
+trail.frustumCulled = false;
+world.add(trail);
+function spark(p, c) {
+  const i = tHead++ % TN;
+  tPos[i * 3] = p.x; tPos[i * 3 + 1] = p.y; tPos[i * 3 + 2] = p.z;
+  tBase[i * 3] = c.r; tBase[i * 3 + 1] = c.g; tBase[i * 3 + 2] = c.b;
+  tLife[i] = 1;
+}
+
+const pulses = [], WHITE = new THREE.Color(1, 1, 1);
+function sendPulse(from, to, done) {
+  const e = edgeMap[from + "|" + to];
+  if (!e) { if (done) done(); return; }
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: nodes[to].color.clone().lerp(WHITE, 0.5), ...additive }));
+  spr.scale.setScalar(3.6);
+  world.add(spr);
+  const len = nodes[from].g.position.distanceTo(nodes[to].g.position);
+  pulses.push({ e, fwd: e.a === nodes[from], t: 0, dur: Math.max(0.6, len / 40), spr, color: nodes[to].color, done });
+  e.act = 1;
+}
+
+// ---------------------------------------------------------------- ambient neuron galaxy
+const NN = 240, nPos = new Float32Array(NN * 3), nBuf = new Float32Array(NN * 3), nBase = [];
+const PAL = [0x4aa8ff, 0x9a6bff, 0x36d1ff, 0xff7ad9];
+for (let i = 0; i < NN; i++) {
+  const r = 8 + Math.pow(Math.random(), 0.75) * 56, ang = (i % 3) * 2.094 + r * 0.12 + (Math.random() - 0.5) * 0.9;
+  nPos.set([Math.cos(ang) * r, (Math.random() + Math.random() + Math.random() - 1.5) * 8 * (1 - r / 100), Math.sin(ang) * r], i * 3);
+  nBase.push(new THREE.Color(PAL[Math.floor(Math.random() * 4)]));
+}
+const nGeo = new THREE.BufferGeometry();
+nGeo.setAttribute("position", new THREE.BufferAttribute(nPos, 3));
+const nColAttr = new THREE.BufferAttribute(nBuf, 3);
+nColAttr.setUsage(THREE.DynamicDrawUsage);
+nGeo.setAttribute("color", nColAttr);
+const neurons = new THREE.Points(nGeo, new THREE.PointsMaterial({ size: 2.2, map: glow, vertexColors: true, ...additive }));
+neurons.frustumCulled = false;
+world.add(neurons);
+
+const segs = [], seen = new Set();
+for (let i = 0; i < NN; i++) {
+  const near = [];
+  for (let j = 0; j < NN; j++) if (j !== i) {
+    near.push([Math.hypot(nPos[i * 3] - nPos[j * 3], nPos[i * 3 + 1] - nPos[j * 3 + 1], nPos[i * 3 + 2] - nPos[j * 3 + 2]), j]);
+  }
+  near.sort((a, b) => a[0] - b[0]);
+  for (const [d, j] of near.slice(0, 3)) {
+    const key = Math.min(i, j) * 1000 + Math.max(i, j);
+    if (d < 15 && !seen.has(key)) { seen.add(key); segs.push([i, j]); }
+  }
+}
+const lPos = new Float32Array(segs.length * 6), lCol = new Float32Array(segs.length * 6);
+segs.forEach(([i, j], k) => { lPos.set(nPos.subarray(i * 3, i * 3 + 3), k * 6); lPos.set(nPos.subarray(j * 3, j * 3 + 3), k * 6 + 3); });
+const lGeo = new THREE.BufferGeometry();
+lGeo.setAttribute("position", new THREE.BufferAttribute(lPos, 3));
+const lColAttr = new THREE.BufferAttribute(lCol, 3);
+lColAttr.setUsage(THREE.DynamicDrawUsage);
+lGeo.setAttribute("color", lColAttr);
+const links = new THREE.LineSegments(lGeo, new THREE.LineBasicMaterial({ vertexColors: true, ...additive }));
+links.frustumCulled = false;
+const GALAXY_LINKS = false;        // true = show the faint web between the background dots
+links.visible = GALAXY_LINKS;
+world.add(links);
+
+let waves = [];
+function wave(node) {
+  waves.push({ o: node.g.position.clone(), t0: t, c: node.color });
+  if (waves.length > 6) waves.shift();
+}
+
+// ---------------------------------------------------------------- state, events
+const STATE_TEXT = { loading: "Starting up", idle: "Say “Hey Zippy”", listening: "Listening", thinking: "Thinking", speaking: "Speaking", offline: "Waiting for Zippy" };
+const STATE_COLOR = { loading: 0x8aa0c8, idle: 0xffc940, listening: 0x5dffb0, thinking: 0xa78bfa, speaking: 0x36d1ff, offline: 0x8aa0c8 };
+// focus = node the camera turns to; sel = node you clicked; userUntil = camera is yours until this time
+const S = { v: "loading", connected: false, speaking: false, endAt: 0, focus: null, focusUntil: 0,
+  sel: null, hover: null, userUntil: -1, lastSayPulse: 0, lastSay: -99 };
+let t = 0;
+const stateColor = new THREE.Color(STATE_COLOR.loading);
+
+function showState() {
+  const v = S.connected ? S.v : "offline";
+  $("state").textContent = STATE_TEXT[v];
+  $("dot").style.color = css(STATE_COLOR[v]);
+  stateColor.setHex(STATE_COLOR[v]);
+}
+function log(text) {
+  const d = document.createElement("div"), L = $("log");
+  d.textContent = new Date().toLocaleTimeString([], { hour12: false }) + "  " + text;
+  L.append(d);
+  while (L.children.length > 5) L.firstChild.remove();
+}
+function renderInfo() {
+  const n = S.sel, box = $("info");
+  if (!n) {
+    box.innerHTML = '<div class="hint">Drag to rotate · scroll to zoom<br>Click a node to inspect it</div>';
+    return;
+  }
+  const d = n.def;
+  box.innerHTML = `<div class="t" style="color:${css(d.color)}"><i></i>${d.name}</div>
+    <div class="g">${d.group}</div><p>${d.info}</p>` +
+    (d.say.length ? `<div class="g">Try saying</div>` + d.say.map(s => `<div class="ex">“${s}”</div>`).join("") : "") +
+    `<div class="g">Used ${n.uses} time${n.uses === 1 ? "" : "s"} this session</div>`;
+}
+function select(id) {
+  const n = nodes[id];
+  if (!n) return;
+  S.sel = n;
+  S.focus = n;
+  S.focusUntil = t + 4;
+  S.userUntil = -1;
+  renderInfo();
+  n.pulse = 1;
+  wave(n);
+  if (id !== "llm") sendPulse("llm", id, () => { n.pulse = 1; });
+}
+function deselect() {
+  if (!S.sel) return;
+  S.sel = null;
+  renderInfo();
+}
+function routeTo(id) {
+  const n = nodes[id];
+  if (!n) return;
+  n.uses++;
+  if (t > S.userUntil) { S.focus = n; S.focusUntil = t + 3.5; }
+  log("→ " + n.def.name);
+  if (S.sel === n) renderInfo();
+  if (id === "llm") {
+    n.pulse = 1;
+    wave(n);
+    sendPulse("llm", "memory", () => { nodes.memory.pulse = 1; });
+    return;
+  }
+  sun.pulse = 1;
+  n.pulse = 0.4;
+  sendPulse("llm", id, () => { n.pulse = 1; wave(n); });
+}
+function onEvent(ev) {
+  if (ev.t === "state") { S.v = ev.v; showState(); }
+  else if (ev.t === "heard") {
+    S.v = "thinking";
+    showState();
+    $("heard").textContent = ev.text ? "“" + ev.text + "”" : "…";
+    $("reply").textContent = "";
+    S.lastSay = -99;
+    nodes.mic.pulse = 1;
+    wave(nodes.mic);
+    sendPulse("mic", "llm", () => { sun.pulse = 1; });
+  }
+  else if (ev.t === "node") routeTo(ev.id);
+  else if (ev.t === "say") {
+    S.speaking = true;
+    S.endAt = Infinity;
+    $("reply").textContent = (t - S.lastSay < 8 ? $("reply").textContent + " " : "") + ev.text;
+    S.lastSay = t;
+    if (t - S.lastSayPulse > 0.7) {
+      S.lastSayPulse = t;
+      sendPulse("llm", "voice", () => { nodes.voice.pulse = 1; wave(nodes.voice); });
+    }
+  }
+  else if (ev.t === "say_end") S.endAt = t + 0.5;
+}
+renderInfo();
+
+const es = new EventSource("/events");
+es.onopen = () => { S.connected = true; showState(); };
+es.onerror = () => { S.connected = false; showState(); };
+es.onmessage = m => { try { onEvent(JSON.parse(m.data)); } catch (e) { console.error(e); } };
+showState();
+
+if (location.search.includes("demo")) {
+  S.connected = true;
+  showState();
+  const demo = [["volume up", "volume"], ["what is the weather", "weather"], ["open youtube", "browser"], ["battery level", "system"],
+    ["tell me the news", "news"], ["take a screenshot", "screenshot"], ["who is Albert Einstein", "wikipedia"],
+    ["take a note buy milk", "notes"], ["what is the capital of France", "llm"], ["open file budget", "files"],
+    ["set a timer for five minutes", "timers"], ["what time is it", "basics"], ["open notepad", "apps"]];
+  let i = 0;
+  const step = () => {
+    const [said, id] = demo[i++ % demo.length];
+    onEvent({ t: "state", v: "listening" });
+    onEvent({ t: "heard", text: said });
+    setTimeout(() => onEvent({ t: "node", id }), 500);
+    setTimeout(() => onEvent({ t: "say", text: "Demo reply for " + said + "." }), 1500);
+    setTimeout(() => onEvent({ t: "say_end" }), 3300);
+    setTimeout(() => onEvent({ t: "state", v: "idle" }), 3500);
+  };
+  step();
+  setInterval(step, 7000);
+}
+
+// ---------------------------------------------------------------- camera + mouse
+const cam = { theta: 0.6, phi: 1.25, dist: 105, cur: 105 };
+const camPos = new THREE.Vector3(0, 30, 100), camLook = new THREE.Vector3(), desPos = new THREE.Vector3(), desLook = new THREE.Vector3();
+const up = new THREE.Vector3(), lab = new THREE.Vector3();
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+const canvas = renderer.domElement;
+canvas.style.cursor = "grab";
+let drag = false, moved = 0, lx = 0, ly = 0;
+
+function pick(e) {
+  mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(hits, false)[0];
+  return hit ? hit.object.userData.node : null;
+}
+canvas.addEventListener("pointerdown", e => {
+  drag = true; moved = 0; lx = e.clientX; ly = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+  canvas.style.cursor = "grabbing";
+  S.userUntil = t + 6;
+});
+canvas.addEventListener("pointermove", e => {
+  if (drag) {
+    const dx = e.clientX - lx, dy = e.clientY - ly;
+    moved += Math.abs(dx) + Math.abs(dy);
+    cam.theta -= dx * 0.005;
+    cam.phi = clamp(cam.phi - dy * 0.005, 0.3, 2.84);
+    lx = e.clientX; ly = e.clientY;
+    S.userUntil = t + 6;
+    if (moved > 6) S.focus = null;
+  } else {
+    S.hover = pick(e);
+    canvas.style.cursor = S.hover ? "pointer" : "grab";
+  }
+});
+function endDrag(e, click) {
+  if (!drag) return;
+  drag = false;
+  canvas.style.cursor = "grab";
+  if (click && moved < 6) {
+    const n = pick(e);
+    if (n) select(n.id); else deselect();
+  }
+}
+canvas.addEventListener("pointerup", e => endDrag(e, true));
+canvas.addEventListener("pointercancel", e => endDrag(e, false));
+canvas.addEventListener("pointerleave", () => { S.hover = null; });
+canvas.addEventListener("wheel", e => {
+  cam.dist = clamp(cam.dist + e.deltaY * 0.08, 50, 170);
+  S.userUntil = t + 6;
+}, { passive: true });
+addEventListener("keydown", e => { if (e.key === "Escape") deselect(); });
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+function updateCamera(dt) {
+  const f = S.focus && !drag && t > S.userUntil ? S.focus : null;
+  if (f && f.g.position.length() > 1) {
+    // turn the orbit so the node is in front of the centre; only zoom in a little
+    const p = f.g.position, L = p.length(), k = 1 - Math.exp(-dt * 1.8);
+    cam.theta += wrap(Math.atan2(p.x, p.z) - cam.theta) * k;
+    cam.phi += (clamp(Math.acos(clamp(p.y / L, -1, 1)), 0.7, 2.3) - cam.phi) * k;
+    desLook.copy(p).multiplyScalar(0.4);
+  } else {
+    if (!drag && !f && t > S.userUntil) cam.theta += dt * 0.04;
+    desLook.set(0, 0, 0);
+  }
+  cam.cur += ((f ? Math.min(cam.dist, 82) : cam.dist) - cam.cur) * (1 - Math.exp(-dt * 2));
+  desPos.set(cam.cur * Math.sin(cam.phi) * Math.sin(cam.theta), cam.cur * Math.cos(cam.phi), cam.cur * Math.sin(cam.phi) * Math.cos(cam.theta));
+  const k = 1 - Math.exp(-dt * 4);
+  camPos.lerp(desPos, k);
+  camLook.lerp(desLook, k);
+  camera.position.copy(camPos);
+  camera.lookAt(camLook);
+  camera.updateMatrixWorld();
+}
+
+// ---------------------------------------------------------------- frame loop
+function frame(now) {
+  const dt = Math.min((now - (frame.last || now)) / 1000, 0.05);
+  frame.last = now;
+  t += dt;
+
+  if (S.speaking && t > S.endAt) S.speaking = false;
+  if (S.speaking && S.focus) S.focusUntil = Math.max(S.focusUntil, t + 1.5);
+  if (S.focus && t > S.focusUntil) S.focus = null;
+
+  nodes.mic.hold = S.v === "listening" ? 0.75 + 0.2 * Math.sin(t * 6) : 0;
+  nodes.voice.hold = S.speaking ? 0.8 + 0.2 * Math.sin(t * 14) : 0;
+  sun.hold = S.v === "thinking" ? 0.6 + 0.3 * Math.sin(t * 9) : S.speaking ? 0.55 : S.v === "listening" ? 0.3 : 0.12 + 0.05 * Math.sin(t * 1.2);
+
+  for (const id in nodes) {
+    const n = nodes[id], lvl = Math.min(1, Math.max(n.pulse, n.hold));
+    n.pulse = Math.max(0, n.pulse - dt * 0.9);
+    if (id !== "llm") {
+      n.g.position.set(n.base.x + Math.sin(t * 0.4 + n.phase) * 0.8, n.base.y + Math.sin(t * 0.5 + n.phase * 1.3) * 0.9, n.base.z + Math.cos(t * 0.35 + n.phase) * 0.8);
+    }
+    const target = 1 + lvl * 0.6 + (S.focus === n ? 0.6 : 0) + (S.sel === n ? 0.3 : 0) + (S.hover === n ? 0.25 : 0);
+    n.s += (target - n.s) * (1 - Math.exp(-dt * 6));
+    n.g.scale.setScalar(n.s);
+    const lit = Math.min(1, lvl + (S.sel === n ? 0.4 : 0) + (S.hover === n ? 0.3 : 0));
+    n.halo.material.opacity = 0.3 + 0.7 * lit;
+    n.ring.material.opacity = 0.22 + 0.6 * lit;
+    n.ring.rotation.z += dt * 0.4;
+    n.mat.uniforms.uGlow.value = lit;
+    n.mat.uniforms.uTime.value = t;
+  }
+  ringA.rotation.z += dt * (S.v === "thinking" ? 2.4 : 0.35);
+  ringB.rotation.z -= dt * 0.2;
+  ringA.material.color.lerp(stateColor, 0.06);
+  ringB.material.color.lerp(stateColor, 0.04);
+  ringA.scale.setScalar(1 + (S.speaking ? 0.06 * Math.sin(t * 12) : 0));
+  nebula.material.uniforms.uTime.value = t;
+  nebula.material.uniforms.uTint.value.lerp((S.focus || S.sel) ? (S.focus || S.sel).color : stateColor, 0.03);
+  starMat.uniforms.uTime.value = t;
+
+  for (const e of edges) {
+    e.act = Math.max(0, e.act - dt * 0.7);
+    e.mat.opacity = 0.13 + 0.8 * e.act;
+    const arr = e.attr.array;
+    for (let k = 0; k < PTS; k++) {
+      edgePoint(e, k / (PTS - 1), tmp);
+      arr[k * 3] = tmp.x; arr[k * 3 + 1] = tmp.y; arr[k * 3 + 2] = tmp.z;
+    }
+    e.attr.needsUpdate = true;
+  }
+
+  for (let i = pulses.length - 1; i >= 0; i--) {
+    const p = pulses[i];
+    p.t += dt / p.dur;
+    const f = Math.min(p.t, 1);
+    edgePoint(p.e, p.fwd ? f : 1 - f, p.spr.position);
+    spark(p.spr.position, p.color);
+    spark(p.spr.position, p.color);
+    if (p.t >= 1) {
+      world.remove(p.spr);
+      p.spr.material.dispose();
+      pulses.splice(i, 1);
+      if (p.done) p.done();
+    }
+  }
+  for (let i = 0; i < TN; i++) {
+    tLife[i] = Math.max(0, tLife[i] - dt * 1.6);
+    const f = tLife[i] * tLife[i];
+    tCol[i * 3] = tBase[i * 3] * f; tCol[i * 3 + 1] = tBase[i * 3 + 1] * f; tCol[i * 3 + 2] = tBase[i * 3 + 2] * f;
+  }
+  tPosAttr.needsUpdate = true;
+  tColAttr.needsUpdate = true;
+
+  waves = waves.filter(w => t - w.t0 < 4);
+  for (let i = 0; i < NN; i++) {
+    let r = 0, g = 0, b = 0;
+    const x = nPos[i * 3], y = nPos[i * 3 + 1], z = nPos[i * 3 + 2];
+    for (const w of waves) {
+      const age = t - w.t0, d = Math.hypot(x - w.o.x, y - w.o.y, z - w.o.z) - age * 26;
+      const k = Math.exp(-(d * d) / 40) * (1 - age / 4);
+      r += w.c.r * k; g += w.c.g * k; b += w.c.b * k;
+    }
+    const c = nBase[i], tw = 0.22 + 0.36 * Math.pow(Math.max(0, Math.sin(t * 0.7 + i * 1.9)), 6);
+    nBuf[i * 3] = c.r * tw + r; nBuf[i * 3 + 1] = c.g * tw + g; nBuf[i * 3 + 2] = c.b * tw + b;
+  }
+  segs.forEach(([i, j], k) => {
+    lCol.set(nBuf.subarray(i * 3, i * 3 + 3), k * 6);
+    lCol.set(nBuf.subarray(j * 3, j * 3 + 3), k * 6 + 3);
+  });
+  nColAttr.needsUpdate = true;
+  lColAttr.needsUpdate = true;
+
+  updateCamera(dt);
+  up.setFromMatrixColumn(camera.matrixWorld, 1);
+  for (const id in nodes) {
+    const n = nodes[id];
+    lab.copy(n.g.position).addScaledVector(up, -(n.def.r * n.s * 1.25 + 1.2)).project(camera);
+    const d = camera.position.distanceTo(n.g.position);
+    const op = lab.z < 1 ? clamp(1.4 - d / 160, 0.45, 1) : 0;
+    n.el.style.transform = `translate(${(lab.x * 0.5 + 0.5) * innerWidth}px,${(-lab.y * 0.5 + 0.5) * innerHeight}px) translate(-50%,0)`;
+    n.el.style.opacity = op;
+    n.el.classList.toggle("on", S.focus === n || S.sel === n || S.hover === n);
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

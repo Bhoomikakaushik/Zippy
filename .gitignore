@@ -3,3 +3,7 @@ screenshots/
 notes.txt
 memory.json
 models/
+web/three.modules.js
+zippy.bat
+ui/__pycache__/
+ui/init.py

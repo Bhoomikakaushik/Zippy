@@ -3,13 +3,15 @@ import difflib
 import os
 import re
 import shutil
-
+from jarvis.ui import server as ui
 from send2trash import send2trash
 
 from jarvis.audio.mic import record_command
 from jarvis.audio.tts import speak
 from jarvis.config import (COMMANDS, FILE_FOLDERS, FILE_FUZZY, FILE_MATCHES,
-                           FILE_REPLY_WAIT, FILE_SKIP, ROOT)
+                           FILE_REPLY_WAIT, FILE_SKIP, ROOT, SR)
+
+import numpy as np
 
 SEP = r"\s(?:to|too|two|into)\s"      # Whisper often writes "to" as "two" or "too"
 OPEN = re.compile(r"^open (?:(file|folder) )?(.+)$")
@@ -18,8 +20,10 @@ COPY = re.compile(rf"^copy (?:(file|folder) )?(.+){SEP}(.+)$")
 RENAME = re.compile(rf"^rename (?:(file|folder) )?(.+){SEP}(.+)$")
 DELETE = re.compile(r"^delete (?:(file|folder) )?(.+)$")
 
-NUMBERS = {"1": 1, "one": 1, "2": 2, "two": 2, "to": 2, "too": 2, "3": 3, "three": 3,
-           "4": 4, "four": 4, "for": 4, "5": 5, "five": 5}
+NUMBERS = {"1": 1, "one": 1, "won": 1, "first": 1, "2": 2, "two": 2, "second": 2,
+           "3": 3, "three": 3, "third": 3, "4": 4, "four": 4, "fourth": 4,
+           "5": 5, "five": 5, "fifth": 5}
+SOUNDALIKE = {"to": 2, "too": 2, "for": 4}     # only trusted when it is the only word you said
 YES = {"yes", "yeah", "yep"}
 FILLER = {"the", "my", "a", "an", "called", "named", "folder", "directory"}
 PROTECTED = "I won't change that, it is part of my own project."
@@ -30,7 +34,7 @@ def norm(text):
 
 
 def protected(path):
-    """True for the Jarvis project folder, everything inside it, and every folder that contains it."""
+    """True for the Zippy project folder, everything inside it, and every folder that contains it."""
     p, r = os.path.normcase(os.path.abspath(path)), os.path.normcase(ROOT)
     return p == r or p.startswith(r + os.sep) or r.startswith(p + os.sep)
 
@@ -98,11 +102,26 @@ def folder_for(target):
 def listen(mic, stt, silence_rms):
     """Record a short spoken reply and return its words (empty list if you said nothing)."""
     audio = record_command(mic, silence_rms, FILE_REPLY_WAIT)
-    return norm(stt.transcribe(audio)).split() if audio is not None else []
+    if audio is None:
+        print("[files] heard nothing")
+        return []
+    pad = np.zeros(SR // 2, dtype=np.float32)        # silence around a one-word reply helps Whisper
+    words = norm(stt.transcribe(np.concatenate([pad, audio, pad]))).split()
+    print("[files] heard:", words)
+    return words
+
+
+def pick(words):
+    """Return the number you said ("two", "number 2", "the second one"), or None."""
+    for w in words:
+        if w in NUMBERS:
+            return NUMBERS[w]
+    return SOUNDALIKE.get(words[0]) if len(words) == 1 else None
 
 
 def choose(matches, what, mic, stt, silence_rms):
     """Return the one path to act on, asking for a number when several match. None = nothing to do."""
+    ui.node("files")
     if not matches:
         speak(f"I couldn't find {what}.", mic)
         return None
@@ -111,10 +130,9 @@ def choose(matches, what, mic, stt, silence_rms):
     listing = ". ".join(f"{i}, {os.path.basename(p)} in {os.path.basename(os.path.dirname(p))}"
                         for i, p in enumerate(matches, 1))
     speak(f"I found {len(matches)} matches. {listing}. Say a number.", mic)
-    words = listen(mic, stt, silence_rms)
-    number = NUMBERS.get(words[0]) if words else None
+    number = pick(listen(mic, stt, silence_rms))
     if number is None or number > len(matches):
-        speak("Cancelled.", mic)
+        speak("I didn't catch a number. Cancelled.", mic)
         return None
     return matches[number - 1]
 

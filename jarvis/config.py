@@ -38,7 +38,7 @@ TIMEOUT = 8                        # seconds to wait for online tools
 # ---------------- System features ----------------
 VOLUME_STEP = 10                   # percent per "volume up/down"
 CPU_SAMPLE_SECS = 0.5              # how long CPU usage is measured when you ask for it
-SCREENSHOT_DIR = os.path.join(ROOT, "screenshots")   # where "take a screenshot" saves its PNG files
+SCREENSHOT_DIR = r"C:\Users\bhoom\OneDrive\Pictures\Screenshots 1"   # where "take a screenshot" saves its PNG files
 NOTES_FILE = os.path.join(ROOT, "notes.txt")
 
 HISTORY_FILE = os.path.join(ROOT, "memory.json")     # conversation memory saved between runs
@@ -55,6 +55,10 @@ FILE_FUZZY = 0.7                   # how close a misheard word or name must be t
 FILE_REPLY_WAIT = 6                # seconds to wait for your number or yes/no
 
 DEBUG = True                       # prints mic level + peak wake score every 2 s. Set False for the demo
+
+WEB_DIR = os.path.join(ROOT, "web")  # the 3D interface page
+UI_PORT = 8765                     # the interface opens at http://localhost:8765
+UI_OPEN_BROWSER = True             # open the interface in your browser when Jarvis starts
 
 with open(os.path.join(ROOT, "commands.json"), encoding="utf-8") as f:
     COMMANDS = json.load(f)

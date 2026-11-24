@@ -8,6 +8,9 @@ from jarvis.audio.tts import say, speak
 from jarvis.config import HISTORY_FILE, LLM_MODEL, MAX_HISTORY, SYSTEM_PROMPT, LLM_TOOLS
 from jarvis.brain import toolspecs
 
+from jarvis.ui import server as ui
+TOOL_NODES = {"weather": "weather", "news": "news", "wiki": "wikipedia"}
+
 
 def load_history():
     """Read the saved conversation. A missing or damaged file means a fresh start."""
@@ -66,7 +69,7 @@ def ask(text, mic):
                              tools=toolspecs.SPECS if LLM_TOOLS else None)
         full, buf, calls = "", "", []
         mic.stop()
-        print("Jarvis: ", end="", flush=True)
+        print("Zippy: ", end="", flush=True)
         for chunk in stream:
             calls += chunk["message"].get("tool_calls") or []
             piece = chunk["message"]["content"]
@@ -94,6 +97,8 @@ def ask(text, mic):
                 say(buf.strip())
 
         if name:
+            if name in TOOL_NODES:
+                ui.node(TOOL_NODES[name])
             result = toolspecs.run(name, args, text)
             if result is None:                       # invented tool: answer the question normally, without tools
                 mic.start()
